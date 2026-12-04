@@ -1,0 +1,259 @@
+{
+  "info": {
+    "_postman_id": "e3a8ffde-c257-4c53-a8b8-dfa8d2278a35",
+    "name": "Inventory API - Laravel",
+    "description": "Collection untuk menguji REST API Sistem Manajemen Inventaris.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8001/api/v1"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "product_id",
+      "value": ""
+    },
+    {
+      "key": "product_version",
+      "value": ""
+    },
+    {
+      "key": "test_sku",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Login - HeadAdmin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Standard response envelope', function () { pm.expect(body).to.have.keys('success', 'code', 'message', 'data'); });",
+                  "pm.test('Login success', function () { pm.expect(body.success).to.eql(true); pm.expect(body.data.access_token).to.be.a('string'); });",
+                  "pm.collectionVariables.set('access_token', body.data.access_token);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"headadmin@example.com\",\n  \"password\": \"password123\",\n  \"device_name\": \"postman\"\n}"
+            },
+            "url": "{{base_url}}/auth/login"
+          }
+        },
+        {
+          "name": "Get My Profile",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Returns HeadAdmin profile', function () { pm.expect(pm.response.json().data.user ? pm.response.json().data.user.role : pm.response.json().data.role).to.eql('head_admin'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "Create Product",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('test_sku', 'SNK-' + Date.now());"
+                ],
+                "type": "text/javascript"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Product created', function () { pm.expect(body.success).to.eql(true); pm.expect(body.data.id).to.be.a('number'); });",
+                  "pm.collectionVariables.set('product_id', body.data.id);",
+                  "pm.collectionVariables.set('product_version', body.data.version);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"{{test_sku}}\",\n  \"name\": \"Popcorn Caramel\",\n  \"category\": \"Snack\",\n  \"unit\": \"pcs\",\n  \"stock_initial\": 20,\n  \"minimum_stock\": 5,\n  \"description\": \"Produk uji Postman\"\n}"
+            },
+            "url": "{{base_url}}/products"
+          }
+        },
+        {
+          "name": "List Products - Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Pagination exists', function () { const data = pm.response.json().data; pm.expect(data).to.have.property('items'); pm.expect(data).to.have.property('pagination'); pm.expect(data.pagination).to.have.property('current_page'); });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/products?search={{test_sku}}&per_page=10"
+          }
+        },
+        {
+          "name": "Stock Out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Stock was adjusted', function () { pm.expect(body.data.movement.type).to.eql('stock_out'); pm.expect(body.data.product.stock_current).to.eql(18); });",
+                  "pm.collectionVariables.set('product_version', body.data.product.version);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"stock_out\",\n  \"quantity\": 2,\n  \"reason\": \"Uji Postman\",\n  \"reference_number\": \"POSTMAN-001\",\n  \"version\": 1\n}"
+            },
+            "url": "{{base_url}}/products/{{product_id}}/stock-movements"
+          }
+        },
+        {
+          "name": "List Stock Movements - Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Movement list is paginated', function () { const body = pm.response.json(); pm.expect(body.success).to.eql(true); pm.expect(body.data.pagination).to.exist; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/products/{{product_id}}/stock-movements?per_page=10"
+          }
+        }
+      ]
+    },
+    {
+      "name": "HeadAdmin",
+      "item": [
+        {
+          "name": "List Users - Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Users are paginated', function () { const body = pm.response.json(); pm.expect(body.success).to.eql(true); pm.expect(body.data.pagination).to.exist; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/users?per_page=10"
+          }
+        },
+        {
+          "name": "List Audit Logs - Pagination",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Audit logs are paginated', function () { const body = pm.response.json(); pm.expect(body.success).to.eql(true); pm.expect(body.data.pagination).to.exist; });"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{access_token}}" }
+            ],
+            "url": "{{base_url}}/audit-logs?product_id={{product_id}}&per_page=10"
+          }
+        }
+      ]
+    }
+  ]
+}
